@@ -26,6 +26,8 @@ setup(
         'odometry_publisher = lidar_project.odometry_publisher:main',
         'odom_plotter = lidar_project.odom_plotter:main',
         'drive = lidar_project.drive:main',
+        'drive_publisher = lidar_project.drive_publisher:main',
+        'drive_subscriber = lidar_project.drive_subscriber:main',
         ],
     },
 )
