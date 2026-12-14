@@ -14,15 +14,18 @@ class DriveSubscriber(Node):
     def __init__(self):
         super().__init__("drive_subscriber")
 
-        self.declare_parameter("speed_l", 80.0)
-        self.declare_parameter("speed_r", 80.0)
+        self.declare_parameter("speed_l", 70.0)
+        self.declare_parameter("speed_r", 70.0)
         self.declare_parameter("pwm_freq", 1000.0)
 
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
         self._cleaned_up = False
 
-        self.key = "x"
+        self.key = ""
+        self._last_key_time = time.monotonic()
+        self._timeout_sec = 0.50
+        self._watchdog_timer = self.create_timer(0.05, self._check_drive_timeout)
 
         self._init_gpio()
 
@@ -116,7 +119,16 @@ class DriveSubscriber(Node):
     def listener_callback_key(self, msg):
         with self._lock:
             self.key = msg.data
-
+            self._last_key_time = time.monotonic()
+        
+    def _check_drive_timeout(self):
+            should_stop = False
+            now = time.monotonic()
+            with self._lock:
+                if (now - self._last_key_time) >= self._timeout_sec:
+                    self.key = ""
+            if should_stop:
+                self.stop()
 def _drive_loop(node: DriveSubscriber):
     cmd = ""
     valid_keys = {"w", "a", "s", "d", "q"}
