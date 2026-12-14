@@ -21,7 +21,7 @@ class DrivePublisher(Node):
         self._stop_event = threading.Event()
 
         self._last_key_time = None
-        self._timeout_sec = 0.25
+        self._timeout_sec = 0.50
         self._watchdog_timer = self.create_timer(0.05, self._check_drive_timeout)
         self._is_driving = True
 
@@ -44,17 +44,19 @@ class DrivePublisher(Node):
 
         self.publisher_drive.publish(msg)
         self.get_logger().info(f'Publishing: {key}')
-    def _check_drive_timeout(self):
 
+    def _check_drive_timeout(self):
+        should_stop = False
+        now = time.monotonic()
         with self._lock:
-            should_stop = False
             if self._is_driving and self._last_key_time is not None:
-                if (time.monotonic() - self._last_key_time) >= self._timeout_sec:
+                if (now - self._last_key_time) >= self._timeout_sec:
                     self._is_driving = False
                     should_stop = True
+                    self._last_key_time = None
                     
             elif self._is_driving == False and self._last_key_time is not None:
-                if (time.monotonic() - self._last_key_time) <= self._timeout_sec:
+                if (now - self._last_key_time) <= self._timeout_sec:
                     self._is_driving = True
 
         if should_stop:
@@ -62,43 +64,37 @@ class DrivePublisher(Node):
             self.publish_polarity("left", 0)
             self.publish_polarity("right", 0)
 
-def _read_key_raw( )-> str:
-    fd = sys.stdin.fileno()
-    old_settings = termios.tcgetattr(fd)      
-    try:
-        tty.setraw(fd)
-        return sys.stdin.read(1)
-    finally:
-        termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
-
 
 def _keyboard_loop(node: DrivePublisher) -> None:
+    valid_keys = {"w", "a", "s", "d"}
     print(
         "Press W/A/S/D to move. Hold key to keep moving; release to stop. Press Q to quit."
     )
+    if not sys.stdin.isatty():
+        node.get_logger().warning("stdin is not a TTY; keyboard loop exiting.")
+        return
+    
+    fd = sys.stdin.fileno()
+    old_settings = termios.tcgetattr(fd)
     try:
+        tty.setraw(fd)
         while rclpy.ok() and not node._stop_event.is_set():
-            if not sys.stdin.isatty():
-                time.sleep(0.1)
+            ch = sys.stdin.read(1)
+            if not ch:
                 continue
-            ch = _read_key_raw().lower()
-
-            if ch == "q":
+            ch = ch.lower()
+            if ch == "q" or ch == "\x03":
                 node.get_logger().info("Quit key pressed; shutting down drive node.")
                 node._stop_event.set()
                 if rclpy.ok():
                     rclpy.shutdown()
                 break
-            if ch == "\x03":  # Ctrl+C in raw mode
-                node._stop_event.set()
-                if rclpy.ok():
-                    rclpy.shutdown()
-                break
-            with node._lock:
-                node._last_key_time = time.monotonic() 
-                node._is_driving = True
+            
+            if ch in valid_keys:
+                with node._lock:
+                    node._last_key_time = time.monotonic() 
+                    node._is_driving = True
 
-            if ch is not None:
                 node.publish_key(ch)
                 if ch == "w":
                     node.publish_polarity("left", 1)
@@ -116,6 +112,8 @@ def _keyboard_loop(node: DrivePublisher) -> None:
 
     except Exception as exc:
         node.get_logger().error(f"Keyboard loop error: {exc}")
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
 
 def main(args=None) -> None:
     rclpy.init(args=args)
