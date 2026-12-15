@@ -15,16 +15,17 @@ class DriveSubscriber(Node):
         super().__init__("drive_subscriber")
 
         self.declare_parameter("speed_l", 80.0)
-        self.declare_parameter("speed_r", 70.0)
+        self.declare_parameter("speed_r", 75.0)
         self.declare_parameter("pwm_freq", 1000.0)
 
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
         self._cleaned_up = False
+        self._forward = False
 
         self.key = ""
         self._last_key_time = time.monotonic()
-        self._timeout_sec = 0.40
+        self._timeout_sec = 0.52 # From testing
         self._watchdog_timer = self.create_timer(0.05, self._check_drive_timeout)
 
         self._init_gpio()
@@ -79,27 +80,36 @@ class DriveSubscriber(Node):
     def stop(self) -> None:
         with self._lock:
             self._apply_pins(False, False, False, False, 0, 0)
+        self._forward = False
+
     def forward(self) -> None:
         speed_l, speed_r = self._speeds()
-        with self._lock:
-            
+        if self._forward == True:
             self._apply_pins(True, False, False, True, speed_l, speed_r)
-
+        else:
+            for i in range(1, 11):
+                with self._lock:
+                    self._apply_pins(True, False, False, True, speed_l*i/10, speed_r*i/10)
+                    time.sleep(0.03)
+        self._forward = True
+    
     def reverse(self) -> None:
         speed_l, speed_r = self._speeds()
         with self._lock:
             self._apply_pins(False, True, True, False, speed_l, speed_r)
+        self._forward = False
 
     def left_turn(self) -> None:
         speed_l, speed_r = self._speeds()
         with self._lock:
             self._apply_pins(True, False, True, False, speed_l, speed_r)
+        self._forward = False
 
     def right_turn(self) -> None:
         speed_l, speed_r = self._speeds()
         with self._lock:
-            self._apply_pins(True, False, True, False, speed_l, speed_r)
-            
+            self._apply_pins(False, True, False, True, speed_l, speed_r)
+        self._forward = False
    
     def cleanup_gpio(self) -> None:
         with self._lock:
