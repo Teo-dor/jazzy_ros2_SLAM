@@ -28,6 +28,7 @@ setup(
         'drive = lidar_project.drive:main',
         'drive_publisher = lidar_project.drive_publisher:main',
         'drive_subscriber = lidar_project.drive_subscriber:main',
+        'odometry_subscriber = lidar_project.odometry_subscriber:main',
         ],
     },
 )
