@@ -6,15 +6,15 @@ import time
 
 from std_msgs.msg import String
 
-R1, R2, L1, L2 = 18, 11, 13, 16
-PWMPinA, PWMPinB = 33, 32
+L1, L2, R1, R2 = 18, 11, 13, 16
+PWMPinA, PWMPinB = 32, 33
 STBY = 15
 
 class DriveSubscriber(Node):
     def __init__(self):
         super().__init__("drive_subscriber")
 
-        self.declare_parameter("speed_l", 70.0)
+        self.declare_parameter("speed_l", 80.0)
         self.declare_parameter("speed_r", 70.0)
         self.declare_parameter("pwm_freq", 1000.0)
 
@@ -24,7 +24,7 @@ class DriveSubscriber(Node):
 
         self.key = ""
         self._last_key_time = time.monotonic()
-        self._timeout_sec = 0.50
+        self._timeout_sec = 0.40
         self._watchdog_timer = self.create_timer(0.05, self._check_drive_timeout)
 
         self._init_gpio()
@@ -82,12 +82,13 @@ class DriveSubscriber(Node):
     def forward(self) -> None:
         speed_l, speed_r = self._speeds()
         with self._lock:
-            self._apply_pins(False, True, True, False, speed_l, speed_r)
+            
+            self._apply_pins(True, False, False, True, speed_l, speed_r)
 
     def reverse(self) -> None:
         speed_l, speed_r = self._speeds()
         with self._lock:
-            self._apply_pins(True, False, False, True, speed_l, speed_r)
+            self._apply_pins(False, True, True, False, speed_l, speed_r)
 
     def left_turn(self) -> None:
         speed_l, speed_r = self._speeds()
@@ -97,7 +98,8 @@ class DriveSubscriber(Node):
     def right_turn(self) -> None:
         speed_l, speed_r = self._speeds()
         with self._lock:
-            self._apply_pins(False, True, False, True, speed_l, speed_r)
+            self._apply_pins(True, False, True, False, speed_l, speed_r)
+            
    
     def cleanup_gpio(self) -> None:
         with self._lock:
