@@ -60,7 +60,6 @@ class OdometryPublisher(Node):
         self.x = 0
         self.y = 0
         self.yaw = 0
-        self.counter = [0,0]
 
         GPIO.add_event_detect(
             self.SENSOR_PIN_L,
@@ -83,30 +82,20 @@ class OdometryPublisher(Node):
             self.ticks[1] +=1
 
     def timer_callback(self):
+        dt = time.monotonic() - self.time
         with self.lock:
             if self.ticks[0] != 0:
-                self.v[0] = self.right_polarity*(math.pi*2*self.R*self.ticks[0]/(time.monotonic() - self.time))/self.steps
+                self.v[0] = self.right_polarity*(math.pi*2*self.R*self.ticks[0]/dt)/self.steps
                 self.ticks[0] = 0
-                self.counter[0] = 0
-            elif self.ticks[0] == 0:
-                self.counter[0] += 1
-        
-            if self.counter[0] >= 5:
+            else:
                 self.v[0] = 0
 
             if self.ticks[1] != 0:
-                self.v[1] = self.left_polarity*(math.pi*2*self.R*self.ticks[1]/(time.monotonic() - self.time))/self.steps
+                self.v[1] = self.left_polarity*(math.pi*2*self.R*self.ticks[1]/dt)/self.steps
                 self.ticks[1] = 0
-                self.counter[1] = 0
-            elif self.ticks[1] == 0:
-                self.counter[1] += 1
-        
-            if self.counter[1] >= 5:
+            else:
                 self.v[1] = 0
-
-        
-        dt = time.monotonic() - self.time
-        self.time = time.monotonic()
+    
         self.time = time.monotonic()
 
         omega = (self.v[0] - self.v[1])/self.W
